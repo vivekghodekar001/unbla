@@ -10,7 +10,7 @@
   <a href="https://github.com/vivekghodekar001/unbla/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/vivekghodekar001/unbla/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-green">
-  <img alt="Benchmark" src="https://img.shields.io/badge/benchmark-14%2F14-brightgreen">
+  <img alt="Benchmark" src="https://img.shields.io/badge/benchmark-15%2F15-brightgreen">
 </p>
 
 BLA ([qybaihe/bla](https://github.com/qybaihe/bla)) protects software releases against AI reverse-engineering agents by **poisoning** analyzers with decoys, **exhausting** their default resource budgets, and **entangling** artifacts with self-seals. UnBLA is the counter-toolkit: it restores analyzability for **authorized** reverse engineering — your own software, CTF/CrackMe challenges, malware analysis, interoperability work, and security research.
@@ -41,7 +41,7 @@ Most BLA shields are not cryptography. They are budget trips and inert decoys:
 - Decoys live in **inert places**: WASM custom sections and stub exports, ASAR header padding, over-nested model metadata, SQLite trap columns, DNS answer floods, unknown BEAM chunks. Strip them and the real artifact is still there.
 - What static analysis cannot see (encrypted JS strings, runtime state entanglement) yields to **dynamic analysis**: run the artifact in a sandbox and trace what it actually does. An independent experiment on BLA v3.6.0 found a shell-capable agent reconstructed hardened targets at only 1.86×–3.58× baseline tokens and passed all functional checks.
 
-UnBLA packages those three moves: **raise budgets → strip decoys → trace dynamically**.
+UnBLA packages those three moves: **raise budgets → strip decoys → trace dynamically**. It also attacks BLA's second exhaustion channel — model tokens — with a Ponytail-style **token optimizer** that packs only minimum evidence into the model's context (see [Token optimizer](#token-optimizer)).
 
 ```mermaid
 flowchart LR
@@ -81,6 +81,7 @@ flowchart LR
 | EVM densification to 4 MiB input cap | `unbla budgets` (`producer_limits.input_bytes`) |
 | Flutter pool URI/token caps | `unbla budgets` (`uri_limit`, `token_limit`) |
 | Electron fuse sentinels > 32 (fixed cap) | `unbla asar` extraction ignores fuse sentinels entirely |
+| Token exhaustion (decoys + bloated context burn model tokens) | `unbla tokenopt` Ponytail-style ladder: drop decoys/duplicates, reuse seen chunks by hash, summarize reports, slice JS, pack minimum evidence under a hard token budget |
 
 ## Install
 
@@ -111,6 +112,7 @@ unbla wasm app.wasm app.clean.wasm # strip decoys, recover strings
 unbla sealgraph ./extracted        # map self-seal digest references
 unbla js bundle.js --output bundle.clean.js
 unbla js bundle.js --dynamic       # runtime string capture (sandbox only)
+unbla tokenopt pack inspect.json bundle.clean.js --budget 8000 --output context.md
 ```
 
 Then run your analyzer (REA, Ghidra, jadx, or your AI agent) on the cleaned copy with the raised budgets. The full workflow is in [docs/playbook.md](docs/playbook.md), and the AI-agent workflow is in [docs/ai-agent-guide.md](docs/ai-agent-guide.md).
@@ -177,6 +179,26 @@ The JS harness captures decoded strings, fetch URLs, and globals from an instrum
 
 Point the model at the cleaned copy plus the JSON reports. Require differential verification: same inputs → same outputs between the artifact and the reconstruction. Record which BLA shields were hit and which counter defeated each; that table is the most useful artifact for the next analyst.
 
+## Token optimizer
+
+BLA wastes tokens twice: decoys burn analyzer budgets, then the bloated artifact burns model context. `unbla tokenopt` applies a Ponytail-style ladder before anything reaches a model — the smallest context that still proves the claim:
+
+| Rung | Question | Action |
+|---|---|---|
+| 1 | Does this chunk need to exist in context? | Drop decoys, duplicates, boilerplate, base64 blobs, minified noise |
+| 2 | Is it already known? | Reuse by chunk hash (`--seen`) instead of resending |
+| 3 | Does a report already summarize it? | JSON reports → key facts only (`tokenopt report`) |
+| 4 | Is a slice enough? | JS → relevant functions + strings, comments stripped |
+| 5 | Minimum evidence? | Greedy pack by evidence density under a hard `--budget`, stable header for prompt caching |
+
+```bash
+unbla tokenopt estimate bundle.js inspect.json
+unbla tokenopt pack inspect.json bundle.clean.js sealgraph.json --budget 8000 --output context.md
+unbla tokenopt report inspect.json --output inspect.summary.md
+```
+
+Every pack prints raw vs packed token estimates and the reduction percentage, and every chunk carries an id (`c-xxxxxxxxxx`) the model must cite. Measured on this repo's own README + playbook: 6,949 raw tokens packed to 494 at a 500-token budget (**92.9% reduction**); the benchmark fixture packs **96.3% smaller** while keeping the key fact.
+
 ## Copy-paste prompts for AI agents
 
 **Master prompt (any model with shell access):**
@@ -224,12 +246,15 @@ and differential verification results.
 | `unbla sqlite <in> <out>` | Copy base data; drop trap columns; verify `quick_check` |
 | `unbla pcap <in> <out>` | Drop DNS flood packets (PCAP + PCAPNG) |
 | `unbla beam <in> <out>` | Keep standard chunks; report module atoms |
+| `unbla tokenopt estimate <files...>` | Estimate tokens per file |
+| `unbla tokenopt pack <files...> --budget N --output <md>` | Pack minimum-evidence context under a token budget |
+| `unbla tokenopt report <report.json>` | Summarize a JSON report to key facts |
 
 All commands print JSON reports and exit `2` with a clean error on malformed input. Outputs are written atomically.
 
 ## Measured results (synthetic BLA-shield fixtures)
 
-`unbla benchmark` builds an artifact mimicking each documented shield, runs the counter, and verifies the invariant that matters. Current run: **14/14 passed**, plus **24 unit tests** green.
+`unbla benchmark` builds an artifact mimicking each documented shield, runs the counter, and verifies the invariant that matters. Current run: **15/15 passed**, plus **28 unit tests** green.
 
 | Case | Result |
 |---|---|
@@ -245,6 +270,7 @@ All commands print JSON reports and exit `2` with a clean error on malformed inp
 | wasm_dynamic | WASM self-decoding string recovered dynamically |
 | js_dynamic | environment-derived key recovered dynamically |
 | sealgraph | sibling seal edge mapped |
+| tokenopt | context packed 96.3% smaller, key fact kept |
 | pcap | 1 DNS flood packet dropped |
 | beam | module identified, decoy chunk dropped |
 
@@ -260,6 +286,8 @@ These measure counter correctness on fixtures built from BLA's documented mechan
 ## FAQ
 
 **Does UnBLA work with my AI model?** Yes. UnBLA is a CLI with JSON output. Shell-capable agents run it directly; chat-only models consume its reports and cleaned files. See [Step-by-step](#step-by-step-use-unbla-with-any-ai-model).
+
+**How does the token optimizer help?** BLA's decoys inflate everything a model must read. `unbla tokenopt pack` drops decoys/duplicates, reuses already-sent chunks by hash, summarizes reports, slices JS to relevant functions, and packs minimum evidence under your token budget — then reports the exact reduction.
 
 **Do I need Node.js?** Only for `--dynamic`. Everything else is pure Python (standard library only).
 
