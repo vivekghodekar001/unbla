@@ -91,7 +91,7 @@ Requirements: Python 3.11+. Node.js is optional and only needed for the `--dynam
 git clone https://github.com/vivekghodekar001/unbla.git
 cd unbla
 pip install -e .
-unbla benchmark   # sanity check: 14/14
+unbla benchmark   # sanity check: 15/15
 ```
 
 For development:
@@ -179,7 +179,7 @@ The JS harness captures decoded strings, fetch URLs, and globals from an instrum
 
 Point the model at the cleaned copy plus the JSON reports. Require differential verification: same inputs → same outputs between the artifact and the reconstruction. Record which BLA shields were hit and which counter defeated each; that table is the most useful artifact for the next analyst.
 
-## Token optimizer
+## Token Optimizer
 
 BLA wastes tokens twice: decoys burn analyzer budgets, then the bloated artifact burns model context. `unbla tokenopt` applies a Token Optimizer ladder before anything reaches a model — the smallest context that still proves the claim:
 
