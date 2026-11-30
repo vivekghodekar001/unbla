@@ -9,7 +9,7 @@ UnBLA is designed to be driven by AI models. It exposes a small CLI, every comma
 3. **Strip** — run the format counter (`wasm`, `asar`, `js`, `sqlite`, `safetensors`, `gguf`, `pcap`, `beam`). Paste the JSON report into the model's context; removals become cited facts.
 4. **Seal-map** — `unbla sealgraph <dir-or-asar>`. The model must know which siblings seal each other before proposing edits.
 5. **Decode** — `unbla js <bundle> --output <clean>`. Decoder calls become literals via static evaluation and the safe mini-interpreter (custom loops, RC4-style ciphers, environment-derived keys).
-6. **Pack** — `unbla tokenopt pack <reports-and-cleaned-files> --budget 8000 --output context.md`. Ponytail-style ladder: drop decoys/duplicates, reuse seen chunks by hash (`--seen`), summarize JSON reports, slice JS, pack minimum evidence. Send the pack — not raw artifacts — to the model, and require chunk-id citations.
+6. **Pack** — `unbla tokenopt pack <reports-and-cleaned-files> --budget 8000 --output context.md`. Token Optimizer ladder: drop decoys/duplicates, reuse seen chunks by hash (`--seen`), summarize JSON reports, slice JS, pack minimum evidence. Send the pack — not raw artifacts — to the model, and require chunk-id citations.
 7. **Trace** — `unbla js <bundle> --dynamic` or `unbla wasm <in> <out> --dynamic` when strings exist only at runtime. Sandbox untrusted JS in a disposable VM.
 8. **Verify** — differential tests: same inputs → same outputs. End with a shield→counter table.
 
