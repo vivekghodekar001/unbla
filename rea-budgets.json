@@ -1,0 +1,20 @@
+{
+  "description": "Raised REA budgets that neutralize BLA exhaustion shields relying on defaults.",
+  "budgets": {
+    "asar.max_header_bytes": 268435456,
+    "max_interface_bytes": 536870912,
+    "max_chunks": 100000,
+    "semantic_precision": "high",
+    "producer_limits.input_bytes": 67108864,
+    "uri_limit": 1000000,
+    "token_limit": 1000000
+  },
+  "fixed_caps_handled_by_preprocessing": {
+    "MODEL_JSON_NESTING (safetensors, 32)": "unbla safetensors flatten",
+    "MODEL_METADATA_NESTING (gguf, 32)": "unbla gguf flatten",
+    "ELECTRON_FUSE_LIMITS.maximumSentinelsPerSlice (32)": "unbla asar extract (ignore fuse sentinels)",
+    "TSHARK_JSON_MAX_BYTES (pcap, 8 MiB)": "unbla pcap filter (drop DNS answer floods)",
+    "SQLite virtual-column eval trap": "unbla sqlite clean (copy base columns only)",
+    "JS string encryption (holds at 64x budgets)": "unbla js strings + dynamic trace (playbook)"
+  }
+}
