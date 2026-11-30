@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.webp" alt="UnBLA logo — a cracked blindfold lifting off a glowing eye inside a shield" width="180">
+  <img src="assets/logo.webp" alt="UnBLA logo — a geometric U breaking into glowing circuit nodes" width="180">
 </p>
 
 <h1 align="center">UnBLA</h1>
