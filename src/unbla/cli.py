@@ -9,7 +9,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import asar, beam, benchmark, budgets, dynamic, gguf, inspect as inspect_mod, js, pcap, safetensors, sealgraph, sqlite_clean, wasm
+from . import asar, beam, benchmark, budgets, dynamic, gguf, inspect as inspect_mod, js, pcap, safetensors, sealgraph, sqlite_clean, tokenopt, wasm
 
 
 def _read(path: str) -> bytes:
@@ -70,6 +70,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--output", help="write deobfuscated JS here")
     p.add_argument("--dynamic", action="store_true",
                    help="also run the Node JS trace harness (disposable VM only for untrusted code)")
+
+    p = sub.add_parser("tokenopt", help="Ponytail-style token optimizer for AI context")
+    token_sub = p.add_subparsers(dest="token_command", required=True)
+    tp = token_sub.add_parser("estimate", help="estimate tokens per file")
+    tp.add_argument("inputs", nargs="+")
+    tp = token_sub.add_parser("pack", help="pack minimal context under a token budget")
+    tp.add_argument("inputs", nargs="+")
+    tp.add_argument("--budget", type=int, default=8000)
+    tp.add_argument("--seen", help="file with already-sent chunk ids (one per line)")
+    tp.add_argument("--output", help="write packed markdown here")
+    tp = token_sub.add_parser("report", help="summarize a JSON report to key facts")
+    tp.add_argument("input")
+    tp.add_argument("--output", help="write summary markdown here")
 
     args = parser.parse_args(argv)
 
@@ -137,6 +150,37 @@ def main(argv: list[str] | None = None) -> int:
                 "source_map": js.check_source_map(source, map_text),
                 **({"dynamic": dynamic.trace_js(args.input)} if args.dynamic else {}),
             })
+        elif args.command == "tokenopt":
+            if args.token_command == "estimate":
+                inputs = [(path, Path(path).read_text(errors="replace")) for path in args.inputs]
+                _emit(tokenopt.estimate_report(inputs))
+            elif args.token_command == "pack":
+                inputs = [(path, Path(path).read_text(errors="replace")) for path in args.inputs]
+                seen = set()
+                if args.seen:
+                    seen = {line.strip() for line in Path(args.seen).read_text().splitlines()
+                            if line.strip()}
+                packed, report = tokenopt.pack_context(inputs, budget=args.budget,
+                                                        seen_hashes=seen)
+                if args.output:
+                    _write_atomic(args.output, packed.encode())
+                else:
+                    report["markdown"] = packed
+                _emit(report)
+            elif args.token_command == "report":
+                raw = Path(args.input).read_text(errors="replace")
+                summary = tokenopt.summarize_json(json.loads(raw))
+                if args.output:
+                    _write_atomic(args.output, summary.encode())
+                raw_tokens = tokenopt.estimate_tokens(raw)
+                summary_tokens = tokenopt.estimate_tokens(summary)
+                _emit({
+                    "raw_tokens": raw_tokens,
+                    "summary_tokens": summary_tokens,
+                    "reduction_pct": round(100 * (1 - summary_tokens / raw_tokens), 1)
+                    if raw_tokens else 0.0,
+                    **({} if args.output else {"markdown": summary}),
+                })
     except (OSError, ValueError) as exc:
         print(f"unbla: error: {exc}", file=sys.stderr)
         return 2

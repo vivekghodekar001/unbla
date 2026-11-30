@@ -283,6 +283,22 @@ def _case_js_dynamic() -> tuple[bool, str]:
     return bool(ok), "environment-derived key recovered dynamically"
 
 
+def _case_tokenopt() -> tuple[bool, str]:
+    from . import tokenopt
+
+    decoy = "lorem ipsum decoy filler text\n" * 200
+    inputs = [
+        ("notes.txt", decoy + "secret-token found in decoder output\n"),
+        ("copy.txt", decoy + "secret-token found in decoder output\n"),
+        ("report.json", json.dumps({"format": "wasm", "indicators": ["stub_exports"],
+                                     "exports": list(range(50))})),
+    ]
+    packed, report = tokenopt.pack_context(inputs, budget=300)
+    ok = (report["packed_tokens"] <= 300 and report["reduction_pct"] > 50
+          and "secret-token" in packed)
+    return ok, f"context packed {report['reduction_pct']}% smaller, key fact kept"
+
+
 CASES = {
     "wasm": _case_wasm,
     "asar": _case_asar,
@@ -296,6 +312,7 @@ CASES = {
     "wasm_dynamic": _case_wasm_dynamic,
     "js_dynamic": _case_js_dynamic,
     "sealgraph": _case_sealgraph,
+    "tokenopt": _case_tokenopt,
     "pcap": _case_pcap,
     "beam": _case_beam,
 }
