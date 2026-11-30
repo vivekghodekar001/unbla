@@ -448,6 +448,59 @@ def test_dynamic_js_recovers_runtime_string(tmp_path):
     assert any("token-42" in url for url in result["fetch"])
 
 
+def test_tokenopt_pack_dedupes_and_respects_budget():
+    from unbla import tokenopt
+
+    decoy = "lorem ipsum decoy filler text\n" * 200
+    inputs = [
+        ("notes.txt", decoy + "secret-token found in decoder output\n"),
+        ("copy.txt", decoy + "secret-token found in decoder output\n"),
+        ("report.json", json.dumps({"format": "wasm", "indicators": ["stub_exports"],
+                                     "exports": list(range(50)), "noise": "x" * 500})),
+    ]
+    packed, report = tokenopt.pack_context(inputs, budget=300)
+    assert report["packed_tokens"] <= 300
+    assert report["reduction_pct"] > 50
+    assert "secret-token" in packed
+    assert report["ladder"]["dropped"] >= 1
+
+    again, report2 = tokenopt.pack_context(inputs, budget=300,
+                                           seen_hashes=set(report["chunk_ids"]))
+    assert report2["ladder"]["reused"] >= 1
+    assert report2["chunks_selected"] < report["chunks_selected"]
+
+
+def test_tokenopt_report_summary_keeps_facts():
+    from unbla import tokenopt
+
+    summary = tokenopt.summarize_json({
+        "format": "asar", "integrity": {"verified": ["main.js"], "mismatched": ["bad.js"]},
+        "files": [f"f{i}.js" for i in range(100)], "noise": {"deep": {"deeper": "drop me"}},
+    })
+    assert "format: asar" in summary
+    assert "bad.js" in summary
+    assert len(summary) < 400
+
+
+def test_tokenopt_js_slice_keeps_decoder_drops_comments():
+    from unbla import tokenopt
+
+    source = ("// license header comment\n/* block */\n"
+              "function decode(s){ return s.split('').reverse().join(''); }\n"
+              "function boring(){ return 1; }\n"
+              "fetch('https://api.example.com/secret');\n")
+    sliced = tokenopt.js_slice(source)
+    assert "function decode" in sliced
+    assert "license header" not in sliced
+    assert "api.example.com" in sliced
+
+
+def test_tokenopt_estimate_monotonic():
+    from unbla import tokenopt
+
+    assert tokenopt.estimate_tokens("hello world") < tokenopt.estimate_tokens("hello world " * 50)
+
+
 def test_benchmark_all_pass():
     result = benchmark.run_benchmark()
     assert result["passed"] == result["total"], result
