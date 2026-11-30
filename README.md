@@ -41,7 +41,7 @@ Most BLA shields are not cryptography. They are budget trips and inert decoys:
 - Decoys live in **inert places**: WASM custom sections and stub exports, ASAR header padding, over-nested model metadata, SQLite trap columns, DNS answer floods, unknown BEAM chunks. Strip them and the real artifact is still there.
 - What static analysis cannot see (encrypted JS strings, runtime state entanglement) yields to **dynamic analysis**: run the artifact in a sandbox and trace what it actually does. An independent experiment on BLA v3.6.0 found a shell-capable agent reconstructed hardened targets at only 1.86×–3.58× baseline tokens and passed all functional checks.
 
-UnBLA packages those three moves: **raise budgets → strip decoys → trace dynamically**. It also attacks BLA's second exhaustion channel — model tokens — with a **Token Optimizer** that packs only minimum evidence into the model's context (see [Token optimizer](#token-optimizer)).
+UnBLA packages those three moves: **raise budgets → strip decoys → trace dynamically**. It also attacks BLA's second exhaustion channel — model tokens — with a **Token Optimizer** that packs only minimum evidence into the model's context (see [Token Optimizer](#token-optimizer)).
 
 ```mermaid
 flowchart LR
