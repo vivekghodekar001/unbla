@@ -71,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dynamic", action="store_true",
                    help="also run the Node JS trace harness (disposable VM only for untrusted code)")
 
-    p = sub.add_parser("tokenopt", help="Ponytail-style token optimizer for AI context")
+    p = sub.add_parser("tokenopt", help="Token optimizer for AI context")
     token_sub = p.add_subparsers(dest="token_command", required=True)
     tp = token_sub.add_parser("estimate", help="estimate tokens per file")
     tp.add_argument("inputs", nargs="+")

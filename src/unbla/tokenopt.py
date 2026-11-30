@@ -1,8 +1,8 @@
-"""Token optimizer: Ponytail-style minimalism for reverse-engineering context.
+"""Token Optimizer: minimum-evidence context for reverse engineering.
 
 BLA exhausts AI models twice: decoys burn analyzer budgets, and the
 resulting bloated artifacts burn model tokens. This module applies a
-Ponytail-style ladder before anything reaches a model:
+Token Optimizer ladder before anything reaches a model:
 
 1. Does this chunk need to exist in context at all? (drop decoys,
    duplicates, boilerplate, base64 blobs, minified noise)

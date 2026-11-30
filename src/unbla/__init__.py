@@ -4,4 +4,4 @@ Authorized analysis only: your own software, CTF/CrackMe challenges,
 malware analysis, interoperability, and security research.
 """
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
