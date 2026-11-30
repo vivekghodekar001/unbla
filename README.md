@@ -41,7 +41,7 @@ Most BLA shields are not cryptography. They are budget trips and inert decoys:
 - Decoys live in **inert places**: WASM custom sections and stub exports, ASAR header padding, over-nested model metadata, SQLite trap columns, DNS answer floods, unknown BEAM chunks. Strip them and the real artifact is still there.
 - What static analysis cannot see (encrypted JS strings, runtime state entanglement) yields to **dynamic analysis**: run the artifact in a sandbox and trace what it actually does. An independent experiment on BLA v3.6.0 found a shell-capable agent reconstructed hardened targets at only 1.86×–3.58× baseline tokens and passed all functional checks.
 
-UnBLA packages those three moves: **raise budgets → strip decoys → trace dynamically**. It also attacks BLA's second exhaustion channel — model tokens — with a Ponytail-style **token optimizer** that packs only minimum evidence into the model's context (see [Token optimizer](#token-optimizer)).
+UnBLA packages those three moves: **raise budgets → strip decoys → trace dynamically**. It also attacks BLA's second exhaustion channel — model tokens — with a **Token Optimizer** that packs only minimum evidence into the model's context (see [Token optimizer](#token-optimizer)).
 
 ```mermaid
 flowchart LR
@@ -81,7 +81,7 @@ flowchart LR
 | EVM densification to 4 MiB input cap | `unbla budgets` (`producer_limits.input_bytes`) |
 | Flutter pool URI/token caps | `unbla budgets` (`uri_limit`, `token_limit`) |
 | Electron fuse sentinels > 32 (fixed cap) | `unbla asar` extraction ignores fuse sentinels entirely |
-| Token exhaustion (decoys + bloated context burn model tokens) | `unbla tokenopt` Ponytail-style ladder: drop decoys/duplicates, reuse seen chunks by hash, summarize reports, slice JS, pack minimum evidence under a hard token budget |
+| Token exhaustion (decoys + bloated context burn model tokens) | `unbla tokenopt` Token Optimizer ladder: drop decoys/duplicates, reuse seen chunks by hash, summarize reports, slice JS, pack minimum evidence under a hard token budget |
 
 ## Install
 
@@ -181,7 +181,7 @@ Point the model at the cleaned copy plus the JSON reports. Require differential 
 
 ## Token optimizer
 
-BLA wastes tokens twice: decoys burn analyzer budgets, then the bloated artifact burns model context. `unbla tokenopt` applies a Ponytail-style ladder before anything reaches a model — the smallest context that still proves the claim:
+BLA wastes tokens twice: decoys burn analyzer budgets, then the bloated artifact burns model context. `unbla tokenopt` applies a Token Optimizer ladder before anything reaches a model — the smallest context that still proves the claim:
 
 | Rung | Question | Action |
 |---|---|---|
